@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "1084608408583",
+    "project_id": "fall-detection-10e7c",
+    "storage_bucket": "fall-detection-10e7c.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1084608408583:android:fa84037b57df14df7ecea2",
+        "android_client_info": {
+          "package_name": "com.example.fall_detection_frontend"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB2HTL54Di2fv66WtNYaSHmLE625VcSeqI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1084608408583:android:7fa3fdc561d347787ecea2",
+        "android_client_info": {
+          "package_name": "com.yourname.falldetection"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB2HTL54Di2fv66WtNYaSHmLE625VcSeqI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
