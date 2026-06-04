@@ -11,4 +11,8 @@ class AppSettingsRepository {
       'platform': 'android',
     });
   }
+
+  Future<void> unregisterDevice(String fcmToken) async {
+    await _api.delete('/devices/unregister', {'token': fcmToken});
+  }
 }

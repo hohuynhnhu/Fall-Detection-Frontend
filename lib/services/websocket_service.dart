@@ -8,6 +8,8 @@ class WebSocketService {
   WebSocketChannel? _channel;
   StreamSubscription? _subscription;
   Timer? _reconnectTimer;
+  Timer? _pingTimer;
+  DateTime? _lastMessageAt;
 
   final _eventController = StreamController<PoseEvent>.broadcast();
   final _connectionController = StreamController<bool>.broadcast();
@@ -20,6 +22,7 @@ class WebSocketService {
 
   void connect() {
     _reconnectTimer?.cancel();
+    _pingTimer?.cancel();
     try {
       _channel = WebSocketChannel.connect(Uri.parse(AppConstants.wsUrl));
       _subscription = _channel!.stream.listen(
@@ -29,25 +32,52 @@ class WebSocketService {
         cancelOnError: false,
       );
       _setConnected(true);
+      _startPing();
     } catch (_) {
       _setConnected(false);
       _scheduleReconnect();
     }
   }
 
+  void _startPing() {
+    _pingTimer?.cancel();
+    // Gửi ping mỗi 25s; nếu không nhận gì trong 60s → reconnect
+    _pingTimer = Timer.periodic(const Duration(seconds: 25), (_) {
+      if (!_isConnected) return;
+
+      // Nếu không có message nào trong 60s → kết nối đã chết âm thầm
+      if (_lastMessageAt != null &&
+          DateTime.now().difference(_lastMessageAt!).inSeconds > 60) {
+        _onDone();
+        return;
+      }
+
+      try {
+        _channel?.sink.add(jsonEncode({'type': 'ping'}));
+      } catch (_) {
+        _onDone();
+      }
+    });
+  }
+
   void _onMessage(dynamic raw) {
+    _lastMessageAt = DateTime.now();
     try {
       final json = jsonDecode(raw as String) as Map<String, dynamic>;
+      // Bỏ qua pong response từ server
+      if (json['type'] == 'pong') return;
       _eventController.add(PoseEvent.fromJson(json));
     } catch (_) {}
   }
 
   void _onDone() {
+    _pingTimer?.cancel();
     _setConnected(false);
     _scheduleReconnect();
   }
 
   void _onError(dynamic _) {
+    _pingTimer?.cancel();
     _setConnected(false);
     _scheduleReconnect();
   }
@@ -64,6 +94,7 @@ class WebSocketService {
   }
 
   void disconnect() {
+    _pingTimer?.cancel();
     _reconnectTimer?.cancel();
     _subscription?.cancel();
     _channel?.sink.close();

@@ -1,5 +1,8 @@
+//lib/providers/live_status_provider.dart
+
 import 'dart:async';
 import 'package:flutter/foundation.dart';
+import '../models/patient_pose_record.dart';
 import '../models/pose_event.dart';
 import '../models/pose_state.dart';
 import '../repositories/fall_event_repository.dart';
@@ -10,7 +13,7 @@ class LiveStatusProvider extends ChangeNotifier {
   final FallEventRepository _repository;
 
   final _fallAlertController = StreamController<PoseEvent>.broadcast();
-  final _personDetectedController = StreamController<PoseEvent>.broadcast();
+  final _patientPoseController = StreamController<PatientPoseRecord>.broadcast();
   StreamSubscription? _wsSub;
   StreamSubscription? _connSub;
 
@@ -20,7 +23,7 @@ class LiveStatusProvider extends ChangeNotifier {
   String? _error;
 
   Stream<PoseEvent> get fallAlertStream => _fallAlertController.stream;
-  Stream<PoseEvent> get personDetectedStream => _personDetectedController.stream;
+  Stream<PatientPoseRecord> get patientPoseStream => _patientPoseController.stream;
   List<PoseState> get cameraStates => _cameraStates.values.toList();
   bool get isConnected => _isConnected;
   bool get isLoading => _isLoading;
@@ -62,10 +65,21 @@ class LiveStatusProvider extends ChangeNotifier {
         _updateCameraState(event);
       case 'state_update':
         _updateCameraState(event);
-      case 'snapshot':
-        _updateSnapshot(event);
-      case 'person_detected':
-        _personDetectedController.add(event);
+      case 'pose_update':
+        _updateCameraState(event);
+      case 'patient_pose':
+        _patientPoseController.add(PatientPoseRecord(
+          id: 0,
+          cameraId: event.cameraId,
+          timestamp: event.timestamp,
+          state: event.state ?? '',
+          prevState: event.prevState,
+          personId: event.personId ?? '',
+          personName: event.personName ?? '',
+          frameId: event.frameId,
+          datetimeVn: '',
+        ));
+        _updateCameraState(event);
     }
   }
 
@@ -81,24 +95,13 @@ class LiveStatusProvider extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _updateSnapshot(PoseEvent event) {
-    final existing = _cameraStates[event.cameraId];
-    if (existing != null) {
-      _cameraStates[event.cameraId] = existing.copyWith(
-        snapshotUrl: event.snapshotUrl,
-        lastUpdate: event.timestamp,
-      );
-      notifyListeners();
-    }
-  }
-
   @override
   void dispose() {
     _wsSub?.cancel();
     _connSub?.cancel();
     _ws.dispose();
     _fallAlertController.close();
-    _personDetectedController.close();
+    _patientPoseController.close();
     super.dispose();
   }
 }

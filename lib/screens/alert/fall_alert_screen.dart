@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import '../../core/constants.dart';
 import '../../models/pose_event.dart';
+import '../shared/video_player_sheet.dart';
 
 class FallAlertScreen extends StatefulWidget {
   final PoseEvent event;
@@ -32,11 +33,22 @@ class _FallAlertScreenState extends State<FallAlertScreen>
     super.dispose();
   }
 
+  void _openVideo() {
+    VideoPlayerSheet.show(
+      context,
+      clipUrl: widget.event.clipUrl!,
+      cameraLabel: widget.event.cameraId,
+      velocity: widget.event.velocity,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final imageUrl = AppConstants.imageUrl(widget.event.snapshotUrl);
     final timestamp = DateFormat('HH:mm:ss — dd/MM/yyyy')
         .format(widget.event.timestamp.toLocal());
+    final hasClip =
+        widget.event.clipUrl != null && widget.event.clipUrl!.isNotEmpty;
 
     return PopScope(
       canPop: false,
@@ -106,6 +118,26 @@ class _FallAlertScreenState extends State<FallAlertScreen>
                     ),
                   ),
                 const Spacer(),
+                if (hasClip) ...[
+                  OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.white,
+                      side: const BorderSide(color: Colors.white54),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      textStyle: const TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                    ),
+                    onPressed: _openVideo,
+                    icon: const Icon(Icons.play_circle_outline),
+                    label: const Text('Xem video'),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 FilledButton(
                   style: FilledButton.styleFrom(
                     backgroundColor: Colors.white,

@@ -31,19 +31,121 @@ class AuthRepository {
   // ── Email Auth ────────────────────────────────────────────────────────────
 
   Future<AuthUser> loginWithEmail(String email, String password) async {
-    final cred = await _authService.signInWithEmail(email, password);
-    return _syncWithNeon(cred, password: password);  // ← thêm password
+    await _authService.signInWithEmail(email, password);
+    try {
+      final res = await _dio.post(
+        '${AppConstants.baseUrl}/auth/login',
+        data: {'email': email, 'password': password},
+      );
+      final user = AuthUser.fromJson(res.data as Map<String, dynamic>);
+      _persistUser(user);
+      return user;
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
   }
 
   Future<AuthUser> registerWithEmail(
       String email, String password, String fullName) async {
-    final cred = await _authService.createUserWithEmail(email, password);
+    await _authService.createUserWithEmail(email, password);
     await _authService.updateDisplayName(fullName);
-    return _syncWithNeon(cred, displayName: fullName, password: password);  // ← thêm password
+    try {
+      final res = await _dio.post(
+        '${AppConstants.baseUrl}/auth/register',
+        data: {
+          'email': email,
+          'password': password,
+          'display_name': fullName,
+        },
+      );
+      final user = AuthUser.fromJson(res.data as Map<String, dynamic>);
+      _persistUser(user);
+      return user;
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
   }
+
+  // ── Profile ───────────────────────────────────────────────────────────────
+
+  Future<AuthUser> getMe() async {
+    try {
+      final res = await _dio.get('${AppConstants.baseUrl}/auth/me');
+      return AuthUser.fromJson(res.data as Map<String, dynamic>);
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
+  Future<AuthUser?> refreshUser() async {
+    try {
+      final fresh = await getMe();
+      _persistUser(fresh);
+      return fresh;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> changePassword(String newPassword) async {
+    try {
+      await _dio.post(
+        '${AppConstants.baseUrl}/auth/change-password',
+        data: {'new_password': newPassword},
+      );
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
+  Future<AuthUser> updateProfile({String? displayName, String? avatarUrl}) async {
+    try {
+      final res = await _dio.patch(
+        '${AppConstants.baseUrl}/auth/profile',
+        data: {
+          if (displayName != null) 'display_name': displayName,
+          if (avatarUrl != null) 'avatar_url': avatarUrl,
+        },
+      );
+      final user = AuthUser.fromJson(res.data as Map<String, dynamic>);
+      _persistUser(user);
+      return user;
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
+  // ── Forgot / Reset password ───────────────────────────────────────────────
+
+  Future<void> forgotPassword(String email) async {
+    try {
+      await _dio.post(
+        '${AppConstants.baseUrl}/auth/forgot-password',
+        data: {'email': email},
+      );
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
+  Future<void> resetPassword(
+      String email, String otp, String newPassword) async {
+    try {
+      await _dio.post(
+        '${AppConstants.baseUrl}/auth/reset-password',
+        data: {
+          'email': email,
+          'code': otp,
+          'new_password': newPassword,
+        },
+      );
+    } on DioException catch (e) {
+      throw _mapDioError(e);
+    }
+  }
+
   // ── Phone Auth ─────────────────────────────────────────────────────────────
 
-  /// Gửi OTP. Kết quả qua callbacks vì Firebase SMS không dùng Future trực tiếp.
   Future<void> sendPhoneOTP(
     String phoneNumber, {
     required void Function(String verificationId) onCodeSent,
@@ -61,58 +163,22 @@ class AuthRepository {
   Future<AuthUser> confirmPhoneOTP(
       String verificationId, String smsCode) async {
     final cred = await _authService.confirmOTP(verificationId, smsCode);
-    return _syncWithNeon(cred);
+    return _syncPhoneWithBackend(cred);
   }
 
-  /// Dùng khi Firebase tự xác minh OTP (Android auto-read SMS).
   Future<AuthUser> signInWithPhoneCredential(
       PhoneAuthCredential credential) async {
     final cred = await _authService.signInWithCredential(credential);
-    return _syncWithNeon(cred);
+    return _syncPhoneWithBackend(cred);
   }
 
-  // ── Logout ────────────────────────────────────────────────────────────────
-
-  Future<void> logout() async {
-    await Future.wait([
-      _authService.signOut(),
-      _prefs.remove(_keyUser),
-    ]);
-    _dio.options.headers.remove('Authorization');
-  }
-
-  // ── Private ───────────────────────────────────────────────────────────────
-
-  /// Sau khi Firebase auth thành công → POST /auth/firebase/sync
-  /// Backend verify Firebase ID token → upsert user vào Neon PostgreSQL → trả về user data.
-  Future<AuthUser> _syncWithNeon(
-      UserCredential userCred, {
-        String? displayName,
-        String? password,  // ← thêm parameter này
-      }) async {
-    final firebaseUser = userCred.user!;
-    final idToken = await firebaseUser.getIdToken() ?? '';
-
+  Future<AuthUser> _syncPhoneWithBackend(UserCredential userCred) async {
+    final idToken = await userCred.user?.getIdToken() ?? '';
     try {
-      late Response res;
-
-      if (firebaseUser.phoneNumber != null) {
-        // Phone login → gửi id_token
-        res = await _dio.post(
-          '${AppConstants.baseUrl}/auth/phone/login',
-          data: {'id_token': idToken},
-        );
-      } else {
-        // Email login → gửi email + password
-        res = await _dio.post(
-          '${AppConstants.baseUrl}/auth/login',
-          data: {
-            'email': firebaseUser.email ?? '',
-            'password': password ?? '',
-          },
-        );
-      }
-
+      final res = await _dio.post(
+        '${AppConstants.baseUrl}/auth/phone/login',
+        data: {'id_token': idToken},
+      );
       final user = AuthUser.fromJson(res.data as Map<String, dynamic>);
       _persistUser(user);
       return user;
@@ -121,23 +187,19 @@ class AuthRepository {
     }
   }
 
-  void _persistUser(AuthUser user) {
-    _prefs.setString(_keyUser, jsonEncode(user.toJson()));
-    _dio.options.headers['Authorization'] = 'Bearer ${user.accessToken}';
+  // ── Logout ────────────────────────────────────────────────────────────────
+
+  Future<void> logout() async {
+    try {
+      await _dio.post('${AppConstants.baseUrl}/auth/logout');
+    } catch (_) {}
+    await Future.wait([
+      _authService.signOut(),
+      _prefs.remove(_keyUser),
+    ]);
   }
 
-  ApiException _mapDioError(DioException e) {
-    final code = e.response?.statusCode;
-    final data = e.response?.data;
-    final msg = (data is Map
-            ? data['detail'] ?? data['message']
-            : null)
-        ?.toString() ??
-        e.message ??
-        'Lỗi kết nối server';
-    return ApiException(message: msg, statusCode: code);
-  }
-
+  // ── Camera management ─────────────────────────────────────────────────────
 
   Future<void> addCamera({required String cameraId, String? label}) async {
     await _dio.post(
@@ -156,5 +218,23 @@ class AuthRepository {
   Future<List<dynamic>> getCameras() async {
     final res = await _dio.get('${AppConstants.baseUrl}/auth/cameras');
     return res.data as List<dynamic>;
+  }
+
+  // ── Private ───────────────────────────────────────────────────────────────
+
+  void _persistUser(AuthUser user) {
+    _prefs.setString(_keyUser, jsonEncode(user.toJson()));
+  }
+
+  ApiException _mapDioError(DioException e) {
+    final code = e.response?.statusCode;
+    final data = e.response?.data;
+    final msg = (data is Map
+            ? data['detail'] ?? data['message']
+            : null)
+        ?.toString() ??
+        e.message ??
+        'Lỗi kết nối server';
+    return ApiException(message: msg, statusCode: code);
   }
 }

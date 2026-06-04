@@ -7,10 +7,12 @@ class FamilyMemberProvider extends ChangeNotifier {
 
   List<FamilyMember> _members = [];
   bool _isLoading = false;
+  bool _isSaving = false;
   String? _error;
 
   List<FamilyMember> get members => List.unmodifiable(_members);
   bool get isLoading => _isLoading;
+  bool get isSaving => _isSaving;
   String? get error => _error;
 
   FamilyMemberProvider(this._repository);
@@ -22,39 +24,73 @@ class FamilyMemberProvider extends ChangeNotifier {
     try {
       _members = await _repository.getAll();
     } catch (e) {
-      _error = e.toString();
+      _error = _clean(e);
     } finally {
       _isLoading = false;
       notifyListeners();
     }
   }
 
-  Future<bool> addMember({
+  Future<bool> registerMember({
     required String name,
-    required String phoneNumber,
-    String? email,
     required String relationship,
-    required bool notifyOnFall,
+    required bool isPatient,
+    String cameraId = 'cam_0',
+    required String faceImageUrl,
+  }) async {
+    _isSaving = true;
+    _error = null;
+    notifyListeners();
+    try {
+      final created = await _repository.register(
+        name: name,
+        relationship: relationship,
+        isPatient: isPatient,
+        cameraId: cameraId,
+        faceImageUrl: faceImageUrl,
+      );
+      _members = [..._members, created];
+      return true;
+    } catch (e) {
+      _error = _clean(e);
+      return false;
+    } finally {
+      _isSaving = false;
+      notifyListeners();
+    }
+  }
+
+  Future<String?> updateMember(
+    String id, {
+    String? name,
+    String? relationship,
+    bool? isPatient,
+    String? cameraId,
+    bool? notifyOnFall,
   }) async {
     _error = null;
     try {
-      final member = FamilyMember(
-        id: '',
-        name: name,
-        phoneNumber: phoneNumber,
-        email: email,
-        relationship: relationship,
-        notifyOnFall: notifyOnFall,
-        createdAt: DateTime.now(),
-      );
-      final created = await _repository.add(member);
-      _members = [..._members, created];
+      await _repository.update(id,
+          name: name,
+          relationship: relationship,
+          isPatient: isPatient,
+          cameraId: cameraId,
+          notifyOnFall: notifyOnFall);
+      _members = _members.map((m) {
+        if (m.id != id) return m;
+        return m.copyWith(
+            name: name,
+            relationship: relationship,
+            isPatient: isPatient,
+            cameraId: cameraId,
+            notifyOnFall: notifyOnFall);
+      }).toList();
       notifyListeners();
-      return true;
+      return null;
     } catch (e) {
-      _error = e.toString();
+      _error = _clean(e);
       notifyListeners();
-      return false;
+      return _error;
     }
   }
 
@@ -66,9 +102,15 @@ class FamilyMemberProvider extends ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
-      _error = e.toString();
+      _error = _clean(e);
       notifyListeners();
       return false;
     }
+  }
+
+  String _clean(Object e) {
+    final s = e.toString();
+    const prefix = 'Exception: ';
+    return s.startsWith(prefix) ? s.substring(prefix.length) : s;
   }
 }

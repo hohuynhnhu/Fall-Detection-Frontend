@@ -1,12 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:provider/provider.dart';
 import '../models/pose_event.dart';
 import '../providers/auth_provider.dart';
+import '../providers/notification_provider.dart';
 import '../screens/alert/fall_alert_screen.dart';
+import '../screens/auth/forgot_password_screen.dart';
 import '../screens/auth/login_screen.dart';
 import '../screens/auth/register_screen.dart';
-import '../screens/dashboard/dashboard_screen.dart';
+import '../screens/contacts/contacts_screen.dart';
 import '../screens/history/history_screen.dart';
+import '../screens/notifications/notifications_screen.dart';
+import '../screens/reports/reports_screen.dart';
+import '../screens/family/face_log_screen.dart';
+import '../screens/family/family_list_screen.dart';
+import '../screens/family/family_register_screen.dart';
+import '../screens/settings/profile_screen.dart';
 import '../screens/settings/settings_screen.dart';
 
 GoRouter createRouter({
@@ -19,7 +28,9 @@ GoRouter createRouter({
     redirect: (context, state) {
       final isAuth = authProvider.isAuthenticated;
       final loc = state.matchedLocation;
-      final isAuthRoute = loc == '/login' || loc == '/register';
+      final isAuthRoute = loc == '/login' ||
+          loc == '/register' ||
+          loc == '/forgot-password';
 
       if (!isAuth && !isAuthRoute) return '/login';
       if (isAuth && isAuthRoute) return '/';
@@ -35,6 +46,10 @@ GoRouter createRouter({
         path: '/register',
         builder: (_, __) => const RegisterScreen(),
       ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, __) => const ForgotPasswordScreen(),
+      ),
 
       // ── Main shell (bottom nav) ──────────────────────────────────────────
       ShellRoute(
@@ -43,7 +58,7 @@ GoRouter createRouter({
           GoRoute(
             path: '/',
             pageBuilder: (_, _s) =>
-                const NoTransitionPage(child: DashboardScreen()),
+                const NoTransitionPage(child: NotificationsScreen()),
           ),
           GoRoute(
             path: '/history',
@@ -55,6 +70,34 @@ GoRouter createRouter({
             pageBuilder: (context, _s) => NoTransitionPage(
               child: SettingsScreen(fcmToken: fcmToken),
             ),
+            routes: [
+              GoRoute(
+                path: 'contacts',
+                builder: (_, __) => const ContactsScreen(),
+              ),
+              GoRoute(
+                path: 'reports',
+                builder: (_, __) => const ReportsScreen(),
+              ),
+              GoRoute(
+                path: 'profile',
+                builder: (_, __) => const ProfileScreen(),
+              ),
+              GoRoute(
+                path: 'family',
+                builder: (_, __) => const FamilyListScreen(),
+                routes: [
+                  GoRoute(
+                    path: 'register',
+                    builder: (_, __) => const FamilyRegisterScreen(),
+                  ),
+                  GoRoute(
+                    path: 'face-logs',
+                    builder: (_, __) => const FaceLogScreen(),
+                  ),
+                ],
+              ),
+            ],
           ),
         ],
       ),
@@ -83,6 +126,7 @@ class _MainShell extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).matchedLocation;
     final currentIndex = _locationToIndex(location);
+    final unread = context.watch<NotificationProvider>().unreadCount;
 
     return Scaffold(
       body: child,
@@ -98,21 +142,29 @@ class _MainShell extends StatelessWidget {
               context.go('/settings');
           }
         },
-        destinations: const [
+        destinations: [
           NavigationDestination(
-            icon: Icon(Icons.monitor_heart_outlined),
-            selectedIcon: Icon(Icons.monitor_heart),
-            label: 'Live',
+            icon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              child: const Icon(Icons.notifications_outlined),
+            ),
+            selectedIcon: Badge(
+              isLabelVisible: unread > 0,
+              label: Text('$unread'),
+              child: const Icon(Icons.notifications),
+            ),
+            label: 'Thông báo',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.history_outlined),
             selectedIcon: Icon(Icons.history),
-            label: 'History',
+            label: 'Lịch sử',
           ),
-          NavigationDestination(
+          const NavigationDestination(
             icon: Icon(Icons.settings_outlined),
             selectedIcon: Icon(Icons.settings),
-            label: 'Settings',
+            label: 'Cài đặt',
           ),
         ],
       ),

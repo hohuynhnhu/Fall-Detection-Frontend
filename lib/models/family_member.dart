@@ -1,37 +1,55 @@
 class FamilyMember {
   final String id;
   final String name;
-  final String phoneNumber;
-  final String? email;
   final String relationship;
+  final bool isPatient;
+  final String cameraId;
   final bool notifyOnFall;
-  final DateTime createdAt;
+  final String? faceImageUrl;
 
   const FamilyMember({
     required this.id,
     required this.name,
-    required this.phoneNumber,
-    this.email,
     required this.relationship,
+    required this.isPatient,
+    required this.cameraId,
     required this.notifyOnFall,
-    required this.createdAt,
+    this.faceImageUrl,
   });
 
   factory FamilyMember.fromJson(Map<String, dynamic> json) => FamilyMember(
-        id: json['id'] as String,
-        name: json['name'] as String,
-        phoneNumber: json['phone_number'] as String,
-        email: json['email'] as String?,
-        relationship: json['relationship'] as String,
-        notifyOnFall: json['notify_on_fall'] as bool,
-        createdAt: DateTime.parse(json['created_at'] as String),
+        id: json['id']?.toString() ?? '',
+        name: json['name']?.toString() ?? '',
+        relationship: json['relationship']?.toString() ?? '',
+        isPatient: json['is_patient'] as bool? ?? false,
+        cameraId: json['camera_id']?.toString() ?? 'cam_0',
+        notifyOnFall: json['notify_on_fall'] as bool? ?? true,
+        faceImageUrl: json['face_image_url'] as String?,
       );
 
-  Map<String, dynamic> toJson() => {
+  Map<String, dynamic> toJsonRegister({required String faceImageUrl}) => {
         'name': name,
-        'phone_number': phoneNumber,
-        if (email != null) 'email': email,
         'relationship': relationship,
-        'notify_on_fall': notifyOnFall,
+        'is_patient': isPatient,
+        'camera_id': cameraId,
+        'face_image_url': faceImageUrl,
       };
+
+  FamilyMember copyWith({
+    String? name,
+    String? relationship,
+    bool? isPatient,
+    String? cameraId,
+    bool? notifyOnFall,
+    String? faceImageUrl,
+  }) =>
+      FamilyMember(
+        id: id,
+        name: name ?? this.name,
+        relationship: relationship ?? this.relationship,
+        isPatient: isPatient ?? this.isPatient,
+        cameraId: cameraId ?? this.cameraId,
+        notifyOnFall: notifyOnFall ?? this.notifyOnFall,
+        faceImageUrl: faceImageUrl ?? this.faceImageUrl,
+      );
 }

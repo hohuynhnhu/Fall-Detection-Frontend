@@ -18,9 +18,9 @@ class AuthErrorBanner extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF1F0A0A),
+        color: const Color(0xFFFEF2F2),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF7F1D1D), width: 1),
+        border: Border.all(color: const Color(0xFFFCA5A5), width: 1),
       ),
       child: Row(
         children: [
@@ -34,7 +34,7 @@ class AuthErrorBanner extends StatelessWidget {
             child: Text(
               message,
               style: const TextStyle(
-                color: Color(0xFFFCA5A5),
+                color: Color(0xFFDC2626),
                 fontSize: 13,
               ),
             ),

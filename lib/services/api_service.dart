@@ -1,62 +1,62 @@
-import 'dart:convert';
-import 'package:http/http.dart' as http;
-import '../core/constants.dart';
+import 'package:dio/dio.dart';
 import '../core/exceptions.dart';
 
 class ApiService {
-  final http.Client _client;
+  final Dio _dio;
 
-  ApiService({http.Client? client}) : _client = client ?? http.Client();
+  ApiService(this._dio);
 
   Future<dynamic> get(String path) async {
-    final response = await _client.get(
-      Uri.parse('${AppConstants.baseUrl}$path'),
-      headers: {'Accept': 'application/json'},
-    );
-    return _parse(response);
+    try {
+      final res = await _dio.get(path);
+      return res.data;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
   }
 
   Future<dynamic> put(String path, Map<String, dynamic> body) async {
-    final response = await _client.put(
-      Uri.parse('${AppConstants.baseUrl}$path'),
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-      body: jsonEncode(body),
-    );
-    return _parse(response);
+    try {
+      final res = await _dio.put(path, data: body);
+      return res.data;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
   }
 
   Future<dynamic> post(String path, Map<String, dynamic> body) async {
-    final response = await _client.post(
-      Uri.parse('${AppConstants.baseUrl}$path'),
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-      body: jsonEncode(body),
-    );
-    return _parse(response);
+    try {
+      final res = await _dio.post(path, data: body);
+      return res.data;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
   }
 
   Future<dynamic> patch(String path, Map<String, dynamic> body) async {
-    final response = await _client.patch(
-      Uri.parse('${AppConstants.baseUrl}$path'),
-      headers: {'Content-Type': 'application/json', 'Accept': 'application/json'},
-      body: jsonEncode(body),
-    );
-    return _parse(response);
-  }
-
-  Future<dynamic> delete(String path) async {
-    final response = await _client.delete(
-      Uri.parse('${AppConstants.baseUrl}$path'),
-      headers: {'Accept': 'application/json'},
-    );
-    return _parse(response);
-  }
-
-  dynamic _parse(http.Response response) {
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (response.body.isEmpty) return null;
-      return jsonDecode(response.body);
+    try {
+      final res = await _dio.patch(path, data: body);
+      return res.data;
+    } on DioException catch (e) {
+      throw _mapError(e);
     }
-    throw ApiException(
-        message: response.body, statusCode: response.statusCode);
+  }
+
+  Future<dynamic> delete(String path, [Map<String, dynamic>? body]) async {
+    try {
+      final res = await _dio.delete(path, data: body);
+      return res.data;
+    } on DioException catch (e) {
+      throw _mapError(e);
+    }
+  }
+
+  ApiException _mapError(DioException e) {
+    final body = e.response?.data;
+    final msg =
+        (body is Map ? body['detail'] ?? body['message'] : null)?.toString() ??
+            e.message ??
+            'Lỗi kết nối';
+    return ApiException(message: msg, statusCode: e.response?.statusCode);
   }
 }

@@ -16,6 +16,13 @@ class AuthProvider extends ChangeNotifier {
   String? _verificationId;
   bool _codeSent = false;
 
+  // Forgot/Reset password state
+  String? _forgotEmail;
+  bool _resetOtpSent = false;
+
+  // Profile operations loading (separate to avoid redirecting to /login)
+  bool _profileLoading = false;
+
   AuthProvider(this._repo);
 
   // ── Getters ──────────────────────────────────────────────────────────────
@@ -26,6 +33,9 @@ class AuthProvider extends ChangeNotifier {
   bool get isAuthenticated => _status == AuthStatus.authenticated;
   bool get isLoading => _status == AuthStatus.loading;
   bool get codeSent => _codeSent;
+  bool get isProfileLoading => _profileLoading;
+  String? get forgotEmail => _forgotEmail;
+  bool get isResetOtpSent => _resetOtpSent;
 
   // ── Init (restore session on startup) ────────────────────────────────────
 
@@ -35,6 +45,23 @@ class AuthProvider extends ChangeNotifier {
     _status =
         saved != null ? AuthStatus.authenticated : AuthStatus.unauthenticated;
     notifyListeners();
+    // Làm mới dữ liệu từ server nếu đã đăng nhập
+    if (_status == AuthStatus.authenticated) {
+      _repo.refreshUser().then((fresh) {
+        if (fresh != null && _status == AuthStatus.authenticated) {
+          _user = fresh;
+          notifyListeners();
+        }
+      });
+    }
+  }
+
+  Future<void> refreshUser() async {
+    final fresh = await _repo.refreshUser();
+    if (fresh != null) {
+      _user = fresh;
+      notifyListeners();
+    }
   }
 
   // ── Email Auth ────────────────────────────────────────────────────────────
@@ -122,6 +149,102 @@ class AuthProvider extends ChangeNotifier {
     _verificationId = null;
     _codeSent = false;
     _errorMessage = null;
+    notifyListeners();
+  }
+
+  // ── Profile ───────────────────────────────────────────────────────────────
+
+  Future<bool> changePassword(String newPassword) async {
+    _setLoading();
+    try {
+      await _repo.changePassword(newPassword);
+      _status = AuthStatus.authenticated;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError(e);
+      return false;
+    }
+  }
+
+  /// Đổi mật khẩu khi đã đăng nhập — không thay đổi auth status để tránh redirect.
+  Future<bool> changePasswordSafe(String newPassword) async {
+    _profileLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      await _repo.changePassword(newPassword);
+      _profileLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _profileLoading = false;
+      _errorMessage =
+          e is String ? e : e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> updateProfile({String? displayName, String? avatarUrl}) async {
+    _profileLoading = true;
+    _errorMessage = null;
+    notifyListeners();
+    try {
+      _user = await _repo.updateProfile(
+          displayName: displayName, avatarUrl: avatarUrl);
+      _profileLoading = false;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _profileLoading = false;
+      _errorMessage =
+          e is String ? e : e.toString().replaceFirst('Exception: ', '');
+      notifyListeners();
+      return false;
+    }
+  }
+
+  // ── Forgot / Reset password ───────────────────────────────────────────────
+
+  Future<bool> forgotPassword(String email) async {
+    _setLoading();
+    try {
+      await _repo.forgotPassword(email);
+      _forgotEmail = email;
+      _resetOtpSent = true;
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError(e);
+      return false;
+    }
+  }
+
+  Future<bool> resetPassword(String otp, String newPassword) async {
+    if (_forgotEmail == null) return false;
+    _setLoading();
+    try {
+      await _repo.resetPassword(_forgotEmail!, otp, newPassword);
+      _forgotEmail = null;
+      _resetOtpSent = false;
+      _status = AuthStatus.unauthenticated;
+      notifyListeners();
+      return true;
+    } catch (e) {
+      _setError(e);
+      return false;
+    }
+  }
+
+  void resetForgotPasswordState() {
+    _forgotEmail = null;
+    _resetOtpSent = false;
+    _errorMessage = null;
+    if (_status != AuthStatus.authenticated) {
+      _status = AuthStatus.unauthenticated;
+    }
     notifyListeners();
   }
 

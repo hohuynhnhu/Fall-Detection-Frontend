@@ -13,50 +13,21 @@ class LoginScreen extends StatefulWidget {
   State<LoginScreen> createState() => _LoginScreenState();
 }
 
-class _LoginScreenState extends State<LoginScreen>
-    with SingleTickerProviderStateMixin {
-  late final TabController _tabController;
-
-  // Email form
-  final _emailFormKey = GlobalKey<FormState>();
+class _LoginScreenState extends State<LoginScreen> {
+  final _formKey = GlobalKey<FormState>();
   final _emailCtrl = TextEditingController();
   final _passCtrl = TextEditingController();
   bool _obscurePass = true;
 
-  // Phone form
-  final _phoneFormKey = GlobalKey<FormState>();
-  final _phoneCtrl = TextEditingController();
-  final _otpCtrl = TextEditingController();
-
-  @override
-  void initState() {
-    super.initState();
-    _tabController = TabController(length: 2, vsync: this);
-    _tabController.addListener(() {
-      // Xóa lỗi khi đổi tab
-      if (!_tabController.indexIsChanging) {
-        context.read<AuthProvider>().clearError();
-        if (_tabController.index == 0) {
-          context.read<AuthProvider>().resetPhoneAuth();
-        }
-      }
-    });
-  }
-
   @override
   void dispose() {
-    _tabController.dispose();
     _emailCtrl.dispose();
     _passCtrl.dispose();
-    _phoneCtrl.dispose();
-    _otpCtrl.dispose();
     super.dispose();
   }
 
-  // ── Email submit ──────────────────────────────────────────────────────────
-
-  Future<void> _submitEmail() async {
-    if (!_emailFormKey.currentState!.validate()) return;
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
     final success = await context.read<AuthProvider>().loginWithEmail(
           _emailCtrl.text.trim(),
@@ -65,34 +36,10 @@ class _LoginScreenState extends State<LoginScreen>
     if (success && mounted) context.go('/');
   }
 
-  // ── Phone submit ──────────────────────────────────────────────────────────
-
-  Future<void> _sendOTP() async {
-    if (!_phoneFormKey.currentState!.validate()) return;
-    FocusScope.of(context).unfocus();
-    await context.read<AuthProvider>().sendPhoneOTP(_phoneCtrl.text.trim());
-  }
-
-  Future<void> _verifyOTP() async {
-    if (_otpCtrl.text.trim().length < 6) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Nhập đủ 6 chữ số OTP')),
-      );
-      return;
-    }
-    FocusScope.of(context).unfocus();
-    final success = await context
-        .read<AuthProvider>()
-        .verifyPhoneOTP(_otpCtrl.text.trim());
-    if (success && mounted) context.go('/');
-  }
-
-  // ── Build ──────────────────────────────────────────────────────────────────
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0A0E1A),
+      backgroundColor: Colors.white,
       body: SafeArea(
         child: Center(
           child: SingleChildScrollView(
@@ -100,11 +47,24 @@ class _LoginScreenState extends State<LoginScreen>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const SizedBox(height: 16),
+                const SizedBox(height: 32),
                 _buildHeader(),
                 const SizedBox(height: 40),
-                _buildTabBar(),
-                const SizedBox(height: 24),
+                const Text(
+                  'Đăng nhập',
+                  style: TextStyle(
+                    color: Color(0xFF111827),
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.5,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                const Text(
+                  'Nhập email và mật khẩu để tiếp tục',
+                  style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+                ),
+                const SizedBox(height: 32),
                 Consumer<AuthProvider>(
                   builder: (_, auth, __) => Column(
                     children: [
@@ -115,33 +75,79 @@ class _LoginScreenState extends State<LoginScreen>
                         ),
                         const SizedBox(height: 16),
                       ],
-                      SizedBox(
-                        height: 300,
-                        child: TabBarView(
-                          controller: _tabController,
+                      Form(
+                        key: _formKey,
+                        child: Column(
                           children: [
-                            _EmailTab(
-                              formKey: _emailFormKey,
-                              emailCtrl: _emailCtrl,
-                              passCtrl: _passCtrl,
-                              obscurePass: _obscurePass,
-                              onTogglePass: () =>
-                                  setState(() => _obscurePass = !_obscurePass),
-                              isLoading: auth.isLoading,
-                              onSubmit: _submitEmail,
-                            ),
-                            _PhoneTab(
-                              formKey: _phoneFormKey,
-                              phoneCtrl: _phoneCtrl,
-                              otpCtrl: _otpCtrl,
-                              codeSent: auth.codeSent,
-                              isLoading: auth.isLoading,
-                              onSendOTP: _sendOTP,
-                              onVerifyOTP: _verifyOTP,
-                              onResend: () {
-                                _otpCtrl.clear();
-                                context.read<AuthProvider>().resetPhoneAuth();
+                            AuthTextField(
+                              controller: _emailCtrl,
+                              label: 'Email',
+                              hint: 'example@hospital.vn',
+                              keyboardType: TextInputType.emailAddress,
+                              prefixIcon: Icons.mail_outline_rounded,
+                              validator: (v) {
+                                if (v == null || v.trim().isEmpty) {
+                                  return 'Nhập email';
+                                }
+                                if (!RegExp(r'^[\w.+-]+@[\w-]+\.[a-z]{2,}$')
+                                    .hasMatch(v.trim())) {
+                                  return 'Email không hợp lệ';
+                                }
+                                return null;
                               },
+                            ),
+                            const SizedBox(height: 14),
+                            AuthTextField(
+                              controller: _passCtrl,
+                              label: 'Mật khẩu',
+                              hint: '••••••••',
+                              obscureText: _obscurePass,
+                              prefixIcon: Icons.lock_outline_rounded,
+                              textInputAction: TextInputAction.done,
+                              onFieldSubmitted: (_) => _submit(),
+                              suffixIcon: IconButton(
+                                icon: Icon(
+                                  _obscurePass
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                  color: const Color(0xFF6B7280),
+                                  size: 20,
+                                ),
+                                onPressed: () => setState(
+                                    () => _obscurePass = !_obscurePass),
+                              ),
+                              validator: (v) {
+                                if (v == null || v.isEmpty) {
+                                  return 'Nhập mật khẩu';
+                                }
+                                if (v.length < 6) return 'Tối thiểu 6 ký tự';
+                                return null;
+                              },
+                            ),
+                            const SizedBox(height: 8),
+                            Align(
+                              alignment: Alignment.centerRight,
+                              child: TextButton(
+                                onPressed: () =>
+                                    context.push('/forgot-password'),
+                                style: TextButton.styleFrom(
+                                  padding: EdgeInsets.zero,
+                                  minimumSize: Size.zero,
+                                  tapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                                child: const Text(
+                                  'Quên mật khẩu?',
+                                  style: TextStyle(
+                                      color: Color(0xFF6B7280), fontSize: 13),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+                            AuthButton(
+                              label: 'Đăng nhập',
+                              isLoading: auth.isLoading,
+                              onPressed: _submit,
                             ),
                           ],
                         ),
@@ -149,8 +155,34 @@ class _LoginScreenState extends State<LoginScreen>
                     ],
                   ),
                 ),
-                const SizedBox(height: 20),
-                _buildRegisterLink(),
+                const SizedBox(height: 28),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Text(
+                      'Chưa có tài khoản?',
+                      style:
+                          TextStyle(color: Color(0xFF6B7280), fontSize: 14),
+                    ),
+                    TextButton(
+                      onPressed: () => context.go('/register'),
+                      style: TextButton.styleFrom(
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 8),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                      child: const Text(
+                        'Đăng ký',
+                        style: TextStyle(
+                          color: Color(0xFFE53935),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
                 const SizedBox(height: 24),
               ],
             ),
@@ -170,8 +202,8 @@ class _LoginScreenState extends State<LoginScreen>
             color: const Color(0xFFE53935),
             borderRadius: BorderRadius.circular(12),
           ),
-          child:
-              const Icon(Icons.shield_outlined, color: Colors.white, size: 24),
+          child: const Icon(Icons.shield_outlined,
+              color: Colors.white, size: 24),
         ),
         const SizedBox(width: 12),
         const Column(
@@ -180,7 +212,7 @@ class _LoginScreenState extends State<LoginScreen>
             Text(
               'FallGuard',
               style: TextStyle(
-                color: Colors.white,
+                color: Color(0xFF111827),
                 fontSize: 20,
                 fontWeight: FontWeight.w700,
                 letterSpacing: -0.5,
@@ -193,233 +225,6 @@ class _LoginScreenState extends State<LoginScreen>
           ],
         ),
       ],
-    );
-  }
-
-  Widget _buildTabBar() {
-    return Container(
-      decoration: BoxDecoration(
-        color: const Color(0xFF111827),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: TabBar(
-        controller: _tabController,
-        labelColor: Colors.white,
-        unselectedLabelColor: const Color(0xFF6B7280),
-        labelStyle:
-            const TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
-        indicator: BoxDecoration(
-          color: const Color(0xFFE53935),
-          borderRadius: BorderRadius.circular(10),
-        ),
-        indicatorSize: TabBarIndicatorSize.tab,
-        dividerColor: Colors.transparent,
-        padding: const EdgeInsets.all(4),
-        tabs: const [
-          Tab(text: 'Email'),
-          Tab(text: 'Số điện thoại'),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildRegisterLink() {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        const Text(
-          'Chưa có tài khoản?',
-          style: TextStyle(color: Color(0xFF6B7280), fontSize: 14),
-        ),
-        TextButton(
-          onPressed: () => context.go('/register'),
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            minimumSize: Size.zero,
-            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-          child: const Text(
-            'Đăng ký',
-            style: TextStyle(
-              color: Color(0xFFE53935),
-              fontSize: 14,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-// ── Email Tab ─────────────────────────────────────────────────────────────────
-
-class _EmailTab extends StatelessWidget {
-  final GlobalKey<FormState> formKey;
-  final TextEditingController emailCtrl;
-  final TextEditingController passCtrl;
-  final bool obscurePass;
-  final VoidCallback onTogglePass;
-  final bool isLoading;
-  final VoidCallback onSubmit;
-
-  const _EmailTab({
-    required this.formKey,
-    required this.emailCtrl,
-    required this.passCtrl,
-    required this.obscurePass,
-    required this.onTogglePass,
-    required this.isLoading,
-    required this.onSubmit,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Form(
-      key: formKey,
-      child: Column(
-        children: [
-          AuthTextField(
-            controller: emailCtrl,
-            label: 'Email',
-            hint: 'admin@hospital.vn',
-            keyboardType: TextInputType.emailAddress,
-            prefixIcon: Icons.mail_outline_rounded,
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Nhập email';
-              if (!RegExp(r'^[\w.+-]+@[\w-]+\.[a-z]{2,}$')
-                  .hasMatch(v.trim())) {
-                return 'Email không hợp lệ';
-              }
-              return null;
-            },
-          ),
-          const SizedBox(height: 14),
-          AuthTextField(
-            controller: passCtrl,
-            label: 'Mật khẩu',
-            hint: '••••••••',
-            obscureText: obscurePass,
-            prefixIcon: Icons.lock_outline_rounded,
-            textInputAction: TextInputAction.done,
-            onFieldSubmitted: (_) => onSubmit(),
-            suffixIcon: IconButton(
-              icon: Icon(
-                obscurePass
-                    ? Icons.visibility_outlined
-                    : Icons.visibility_off_outlined,
-                color: const Color(0xFF6B7280),
-                size: 20,
-              ),
-              onPressed: onTogglePass,
-            ),
-            validator: (v) {
-              if (v == null || v.isEmpty) return 'Nhập mật khẩu';
-              if (v.length < 6) return 'Tối thiểu 6 ký tự';
-              return null;
-            },
-          ),
-          const SizedBox(height: 24),
-          AuthButton(
-            label: 'Đăng nhập',
-            isLoading: isLoading,
-            onPressed: onSubmit,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Phone Tab ─────────────────────────────────────────────────────────────────
-
-class _PhoneTab extends StatelessWidget {
-  final GlobalKey<FormState> formKey;
-  final TextEditingController phoneCtrl;
-  final TextEditingController otpCtrl;
-  final bool codeSent;
-  final bool isLoading;
-  final VoidCallback onSendOTP;
-  final VoidCallback onVerifyOTP;
-  final VoidCallback onResend;
-
-  const _PhoneTab({
-    required this.formKey,
-    required this.phoneCtrl,
-    required this.otpCtrl,
-    required this.codeSent,
-    required this.isLoading,
-    required this.onSendOTP,
-    required this.onVerifyOTP,
-    required this.onResend,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    return Form(
-      key: formKey,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AuthTextField(
-            controller: phoneCtrl,
-            label: 'Số điện thoại',
-            hint: '+84 912 345 678',
-            keyboardType: TextInputType.phone,
-            prefixIcon: Icons.phone_outlined,
-            textInputAction:
-                codeSent ? TextInputAction.next : TextInputAction.done,
-            onFieldSubmitted: (_) => !codeSent ? onSendOTP() : null,
-            validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Nhập số điện thoại';
-              if (!RegExp(r'^\+?[0-9]{9,15}$').hasMatch(v.trim())) {
-                return 'Số điện thoại không hợp lệ (vd: +84912345678)';
-              }
-              return null;
-            },
-          ),
-          if (codeSent) ...[
-            const SizedBox(height: 14),
-            AuthTextField(
-              controller: otpCtrl,
-              label: 'Mã OTP',
-              hint: '6 chữ số',
-              keyboardType: TextInputType.number,
-              prefixIcon: Icons.sms_outlined,
-              textInputAction: TextInputAction.done,
-              onFieldSubmitted: (_) => onVerifyOTP(),
-              validator: (v) {
-                if (v == null || v.isEmpty) return 'Nhập mã OTP';
-                if (v.length != 6) return 'OTP gồm 6 chữ số';
-                return null;
-              },
-            ),
-          ],
-          const SizedBox(height: 24),
-          if (!codeSent)
-            AuthButton(
-              label: 'Gửi OTP',
-              isLoading: isLoading,
-              onPressed: onSendOTP,
-            )
-          else
-            AuthButton(
-              label: 'Xác nhận OTP',
-              isLoading: isLoading,
-              onPressed: onVerifyOTP,
-            ),
-          if (codeSent) ...[
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: isLoading ? null : onResend,
-              child: const Text(
-                'Gửi lại OTP',
-                style: TextStyle(color: Color(0xFF6B7280), fontSize: 13),
-              ),
-            ),
-          ],
-        ],
-      ),
     );
   }
 }
