@@ -167,10 +167,12 @@ class NotificationService {
       case 'fall_alert':
         final notif = _buildAppNotification(message, type);
         onNotification?.call(notif);
-        showFallAlert(
-          message.data['camera_id'] ?? 'Unknown',
-          message.notification?.body ?? 'A fall was detected.',
-        );
+        // showFallAlert(
+        //   message.data['camera_id'] ?? 'Unknown',
+        //   message.notification?.body ?? 'A fall was detected.',
+        // );
+        break;
+
       case 'report_reply':
         final notif = _buildAppNotification(message, type);
         onNotification?.call(notif);

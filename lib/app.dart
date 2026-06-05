@@ -85,13 +85,13 @@ class _AppState extends State<App> with WidgetsBindingObserver {
       _alertSub = liveProvider.fallAlertStream.listen((event) {
         if (authProvider.isAuthenticated) {
           _router.push('/alert', extra: event);
-          notifProvider.add(AppNotification(
-            id: 'ws_${event.timestamp.millisecondsSinceEpoch}',
-            type: 'fall_alert',
-            title: 'Phát hiện té ngã',
-            body: 'Camera ${event.cameraId}',
-            receivedAt: event.timestamp,
-          ));
+          // notifProvider.add(AppNotification(
+          //   id: 'ws_${event.timestamp.millisecondsSinceEpoch}',
+          //   type: 'fall_alert',
+          //   title: 'Phát hiện té ngã',
+          //   body: 'Camera ${event.cameraId}',
+          //   receivedAt: event.timestamp,
+          // ));
         }
       });
 

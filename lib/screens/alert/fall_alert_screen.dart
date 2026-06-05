@@ -151,7 +151,7 @@ class _FallAlertScreenState extends State<FallAlertScreen>
                       borderRadius: BorderRadius.circular(12),
                     ),
                   ),
-                  onPressed: () => Navigator.of(context).pop(),
+                  onPressed: () => Navigator.of(context).popUntil((route) => route.isFirst),
                   child: const Text('ACKNOWLEDGE'),
                 ),
                 const SizedBox(height: 8),
